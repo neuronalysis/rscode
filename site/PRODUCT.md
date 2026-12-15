@@ -16,7 +16,7 @@ Two audiences, both confirmed by the owner. First, a VS Code user who finds VS C
 
 ## Product Purpose
 
-RSCode is VS Code 1.150.0 rebuilt as a native app in Rust on GPUI. The workbench, editor and services are Rust; extensions run unchanged in VS Code's own extension host, on Bun. It keeps VS Code's look, keyboard, mouse, settings and extension API, checked part by part against the upstream source. The site succeeds when a visitor downloads a release or opens the repository.
+RSCode is VS Code 1.151.0 rebuilt as a native app in Rust on GPUI. The workbench, editor and services are Rust; extensions run unchanged in VS Code's own extension host, on Bun. It keeps VS Code's look, keyboard, mouse, settings and extension API, checked part by part against the upstream source. The site succeeds when a visitor downloads a release or opens the repository.
 
 ## Positioning
 
@@ -28,7 +28,7 @@ Visitors arrive from GitHub, Hacker News or a shared link, on a desktop or lapto
 
 ## Capabilities and Constraints
 
-- Builds for macOS (`darwin-arm64`, `darwin-x64`, signed, notarized, self-updating) and Linux (`linux-x64`, `linux-arm64`, `.deb`, `.tar.gz` and `.AppImage`, glibc 2.39 or newer, a preview). Windows (`x64`, `arm64`, an unsigned per-user installer and a portable `.zip`) ships as a pre-release on the releases page; the README still says in progress.
+- Builds for macOS (`darwin-arm64`, `darwin-x64`, signed, notarized, self-updating) and Linux (`linux-x64`, `linux-arm64`, `.deb`, `.rpm`, `.tar.gz` and `.AppImage`, glibc 2.39 or newer, a preview). Windows (`x64`, `arm64`, an unsigned per-user installer and a portable `.zip`) ships as a pre-release on the releases page; the README still says in progress.
 - Extensions come from Open VSX; more VS Code galleries can be added as stores.
 - Left out on purpose: AI features, Microsoft services, telemetry, remote and tunnels.
 - 1500 of 3114 UI strings go through the display language (48%), in the 13 languages VS Code ships.

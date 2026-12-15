@@ -1,12 +1,13 @@
 diff --git a/src/vs/workbench/contrib/webview/browser/pre/index.html b/src/vs/workbench/contrib/webview/browser/pre/index.html
-index 4bb7412..c68c2da 100644
+index 19d015f..45b7a54 100644
 --- a/src/vs/workbench/contrib/webview/browser/pre/index.html
 +++ b/src/vs/workbench/contrib/webview/browser/pre/index.html
-@@ -7,2 +7,2 @@
+@@ -7,3 +7,3 @@
  	<meta http-equiv="Content-Security-Policy"
--		content="default-src 'none'; script-src 'sha256-97WXP4i2DCe9NvOvmdswZ6mW9H6FFmvxaldj0ljQcrs=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
-+		content="default-src 'none'; script-src 'sha256-SAPbo6YyiuHYHmrRUNhz5bPV7qCnVwYJLRf/MvS67Vc=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
-@@ -616,2 +616,7 @@
+-		content="default-src 'none'; script-src 'sha256-zF/4Petz5KOqNoKwzhNOcYCVksE1kUEQm7q3y14NaE0=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
++		content="default-src 'none'; script-src 'sha256-uIzUYNV4JNSdMwHv9snaBOEsRFdwNQHOttolNtA3MaU=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
+
+@@ -618,2 +618,7 @@
  			} else if (isCopyPasteOrCut(e)) {
 +				// Let WebView2 perform a user paste once. Its document.execCommand('paste') is restricted.
 +				const paste = (e.ctrlKey && e.keyCode === 86) || (!e.ctrlKey && e.shiftKey && e.keyCode === 45);
