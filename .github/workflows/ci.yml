@@ -148,6 +148,8 @@ jobs:
         with:
           rust-cache-job: test
           build-exthost: false
+      # The tools job has no upstream checkout. The paste test needs the real webview host page.
+      - run: bun test port/tools/webview-paste.test.ts
       - name: cargo test
         working-directory: native
         # The dialog, keyboard and system-wide keybinding tests open X11 windows; GPUI's headless renderer uses Mesa's Vulkan.

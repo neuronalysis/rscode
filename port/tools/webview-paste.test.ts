@@ -8,7 +8,7 @@ import { vscodeSrc } from './vscode-src.ts';
 const page = join(vscodeSrc, 'src/vs/workbench/contrib/webview/browser/pre/index.html');
 
 // The tools-only CI job has no VS Code checkout. Apply the patch to stdout to keep upstream untouched.
-test.skipIf(!existsSync(page))('WebView2 keeps paste, while other clipboard shortcuts still reach the workbench', () => {
+test.skipIf(!existsSync(vscodeSrc))('WebView2 keeps paste, while other clipboard shortcuts still reach the workbench', () => {
 	const patch = join(import.meta.dir, '../patches/src-webview-paste.patch');
 	const result = Bun.spawnSync(['patch', '-s', '-o', '-', '-i', patch, page]);
 	expect(result.exitCode).toBe(0);

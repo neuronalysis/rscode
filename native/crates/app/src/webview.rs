@@ -199,8 +199,10 @@ impl Webview {
         self.send("focus", Value::Null);
     }
 
-    /// `webviewElement.ts` `cut`, `copy`, `paste`, `selectAll`, `undo`, `redo`. WebKit runs its own editing commands.
-    /// WebView2 handles paste shortcuts directly. Explicit commands still go to the host page.
+    /// `webviewElement.ts` `cut`, `copy`, `paste`, `selectAll`, `undo`, `redo`. WebKit runs its own editing commands
+    /// because enabling clipboard access for `execCommand` would grant it to every page in the view.
+    /// WebView2 handles paste shortcuts directly.
+    /// shortcut: Paste from a menu still goes through `execCommand`, which WebView2 can reject.
     pub fn edit_command(&mut self, command: &str) {
         self.native.take_keyboard();
         #[cfg(target_os = "windows")]
