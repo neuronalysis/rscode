@@ -34,7 +34,7 @@ A package is two layers. The inner one is the app folder, which `port/tools/app-
 
 The binary finds the app folder by its position: `app/src/product.rs::BUNDLED_APP` is the path from the bundle, and `app/src/product.rs::is_bundled` tells a package from a checkout run. `exthost/src/lib.rs::Runtime` takes the `bun` beside the executable before one on `PATH`.
 
-**Invariant:** a new file the app reads at run time is added to `copyAppFiles`. A checkout run reads it from `upstream/`, so every test passes and only the packaged app fails. `port/tools/app-smoke` starts the package from outside the checkout to catch this.
+**Invariant:** a new file the app reads at run time is added to `copyAppFiles`. A checkout normally reads it from `upstream/`. Windows webviews use the copy of `src/vs/workbench/contrib/webview/browser/pre` patched in `out-exthost/build` by `port/tools/build-exthost`. Keep `port/tools/app-files.ts::copyAppFiles` and `app/src/webview.rs::pre_dir` in sync so Windows packages and checkouts use the same page. `port/tools/app-smoke` starts the package from outside the checkout to catch this.
 
 **Invariant:** every native binary in a package has the package's arch. `port/tools/package-app` rebuilds a `.node` of another arch with `node-gyp` and then fails on any Mach-O that `lipo -archs` reports as another arch; `port/tools/package-linux` does the same for ELF files. There are no universal builds.
 
