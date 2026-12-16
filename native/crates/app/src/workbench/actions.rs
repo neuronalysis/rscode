@@ -360,7 +360,7 @@ impl Workbench {
 
     /// `close_editors`, answering whether every editor at `indices` closed (a Cancel keeps them).
     fn close_and_report(&mut self, indices: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) -> Outcome {
-        let models: Vec<u32> = indices.iter().map(|index| self.editors.editors[*index].model_id).collect();
+        let models: Vec<u32> = indices.iter().filter_map(|&index| self.editors.editors.get(index).map(|editor| editor.model_id)).collect();
         let all_closed = move |workbench: &Workbench| !workbench.editors.editors.iter().any(|editor| models.contains(&editor.model_id));
         match self.close_editors(indices, window, cx) {
             Outcome::Ready(_) => Outcome::Ready(Ok(Value::Bool(all_closed(self)))),
@@ -379,7 +379,15 @@ impl Workbench {
 
     /// `AbstractCloseAllAction.run` and `handleDirtyClosing`: dirty editors among `indices` ask to save first,
     /// except one still open in another group (`isOpenedInOtherGroup`); Cancel keeps every editor open.
-    pub(super) fn close_editors(&mut self, indices: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) -> Outcome {
+    pub(super) fn close_editors(&mut self, mut indices: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) -> Outcome {
+        // editorGroupView.ts closeEditors and editorGroupModel.ts doCloseEditor: a tab may
+        // already be gone when a close arrives. Check before reading its working copy.
+        indices.retain(|&index| index < self.editors.editors.len());
+        if indices.is_empty() {
+            return Outcome::done();
+        }
+        indices.sort_unstable();
+        indices.dedup();
         let dirty: Vec<usize> = indices.iter().copied().filter(|index| self.tab_is_dirty(*index) && !self.tab_is_opened_in_other_group(*index)).collect();
         // showSaveConfirm answers Don't Save without a dialog while extension tests run.
         if dirty.is_empty() || self.skip_dialogs {
@@ -448,9 +456,7 @@ impl Workbench {
         for index in dirty {
             self.revert_editor(*index, cx);
         }
-        let mut indices = indices.to_vec();
-        indices.sort_unstable();
-        for index in indices.into_iter().rev() {
+        for &index in indices.iter().rev() {
             self.editors.close(index);
         }
         self.editors_changed(cx);
