@@ -170,7 +170,7 @@ impl WindowsWindowState {
         let click_state = ClickState::new();
         let nc_button_pressed = None;
 
-        let fast_frame_request = crate::fast::frame_schedule::new_request(&draw_coordinator);
+        let fast_frame_request = crate::fast::frame_schedule::new_request(hwnd, &draw_coordinator);
         let direct_manipulation =
             DirectManipulationHandler::new(hwnd, scale_factor, Arc::clone(&fast_frame_request))
                 .context("initializing Direct Manipulation")?;
@@ -1045,6 +1045,7 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn on_visibility_change(&self, callback: Box<dyn FnMut(WindowVisibility)>) {
+        let callback = crate::fast::frame_schedule::on_visibility_change(self, callback);
         self.inner
             .state
             .last_visibility
@@ -1909,10 +1910,15 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
 /// minimized, and not cloaked by DWM, which hides windows on other virtual
 /// desktops without changing their visible state.
 pub(crate) fn is_window_presentable(hwnd: HWND) -> bool {
-    unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && !is_cloaked(hwnd) }
+    is_window_shown(hwnd) && !is_cloaked(hwnd)
 }
 
-fn is_cloaked(hwnd: HWND) -> bool {
+pub(crate) fn is_window_shown(hwnd: HWND) -> bool {
+    // SAFETY: These queries only inspect the handle and return false for an invalid window.
+    unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() }
+}
+
+pub(crate) fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked = 0u32;
     unsafe {
         DwmGetWindowAttribute(
