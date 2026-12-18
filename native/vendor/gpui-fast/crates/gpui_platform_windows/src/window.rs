@@ -30,6 +30,7 @@ use windows::{
 };
 
 use crate::direct_manipulation::DirectManipulationHandler;
+use crate::fast::frame_schedule::FrameVisibility;
 use crate::graphics::{GraphicsRenderer, GraphicsSession};
 use crate::*;
 use gpui::*;
@@ -170,7 +171,7 @@ impl WindowsWindowState {
         let click_state = ClickState::new();
         let nc_button_pressed = None;
 
-        let fast_frame_request = crate::fast::frame_schedule::new_request(hwnd, &draw_coordinator);
+        let fast_frame_request = crate::fast::frame_schedule::new_request(&draw_coordinator);
         let direct_manipulation =
             DirectManipulationHandler::new(hwnd, scale_factor, Arc::clone(&fast_frame_request))
                 .context("initializing Direct Manipulation")?;
@@ -286,7 +287,7 @@ impl WindowsWindowInner {
     /// has no notification for a window fully covered by other windows, so
     /// that case reports `Visible`.
     pub(crate) fn visibility(&self) -> WindowVisibility {
-        if is_window_presentable(self.hwnd) {
+        if window_frame_visibility(self.hwnd) == FrameVisibility::Presentable {
             WindowVisibility::Visible
         } else {
             WindowVisibility::Hidden
@@ -402,6 +403,8 @@ impl WindowsWindowInner {
         unsafe {
             let _ = ShowWindow(self.hwnd, show);
         }
+        // The worker may have parked the first request before ShowWindow.
+        self.state.fast_frame_request.wake_for_frame();
     }
 
     pub(crate) fn system_settings(&self) -> &WindowsSystemSettings {
@@ -1045,7 +1048,6 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn on_visibility_change(&self, callback: Box<dyn FnMut(WindowVisibility)>) {
-        let callback = crate::fast::frame_schedule::on_visibility_change(self, callback);
         self.inner
             .state
             .last_visibility
@@ -1906,19 +1908,19 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
     }
 }
 
-/// Whether the window's contents can reach the screen: it's shown, not
-/// minimized, and not cloaked by DWM, which hides windows on other virtual
-/// desktops without changing their visible state.
-pub(crate) fn is_window_presentable(hwnd: HWND) -> bool {
-    is_window_shown(hwnd) && !is_cloaked(hwnd)
+/// DWM cloaks windows on other virtual desktops without changing their visible state.
+pub(crate) fn window_frame_visibility(hwnd: HWND) -> FrameVisibility {
+    // SAFETY: These Win32 calls only query an opaque window handle without dereferencing it.
+    if unsafe { !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() } {
+        FrameVisibility::Hidden
+    } else if is_cloaked(hwnd) {
+        FrameVisibility::Cloaked
+    } else {
+        FrameVisibility::Presentable
+    }
 }
 
-pub(crate) fn is_window_shown(hwnd: HWND) -> bool {
-    // SAFETY: These queries only inspect the handle and return false for an invalid window.
-    unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() }
-}
-
-pub(crate) fn is_cloaked(hwnd: HWND) -> bool {
+fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked = 0u32;
     unsafe {
         DwmGetWindowAttribute(
