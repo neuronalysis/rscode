@@ -286,19 +286,22 @@ impl HostSync {
     /// for the close in `onDidChangeTabs` keeps a file whose tab is gone.
     /// A tab that moved to another group is left to the model: its close without the TAB_OPEN upstream sends first
     /// would take an open file from TypeScript's TabResourceTracker.
-    fn send_closed_tabs(&mut self, groups: &[(u32, Vec<Value>)]) {
+    fn send_closed_tabs(&self, groups: &[(u32, Vec<Value>)]) {
         // `_generateTabId` without its group.
-        let input = |tab: &Value| tab["id"].as_str().and_then(|id| id.split_once('~')).map(|(_, input)| input.to_owned());
-        let holds = |groups: &[(u32, Vec<Value>)], id: u32, tab: &Option<String>| groups.iter().any(|(group, tabs)| *group == id && tabs.iter().any(|other| input(other) == *tab));
-        let mut sent = std::mem::take(&mut self.tabs);
-        for slot in 0..sent.len() {
-            let id = sent[slot].0;
-            for index in (0..sent[slot].1.len()).rev() {
-                let tab = input(&sent[slot].1[index]);
-                let moved = groups.iter().any(|(other, _)| *other != id && holds(groups, *other, &tab) && !holds(&sent, *other, &tab));
-                if !moved && !holds(groups, id, &tab) {
-                    let closed = sent[slot].1.remove(index);
-                    self.send_tab_operation(id, TAB_CLOSE, index, closed, None);
+        fn input(tab: &Value) -> &str {
+            tab["id"].as_str().and_then(|id| id.split_once('~')).map_or("", |(_, input)| input)
+        }
+        fn inputs(groups: &[(u32, Vec<Value>)]) -> HashSet<(u32, &str)> {
+            groups.iter().flat_map(|(id, tabs)| tabs.iter().map(|tab| (*id, input(tab)))).collect()
+        }
+        let (before, after) = (inputs(&self.tabs), inputs(groups));
+        for (id, tabs) in &self.tabs {
+            // From the last tab, so that a close leaves the index of the next one as it is.
+            for (index, tab) in tabs.iter().enumerate().rev() {
+                let input = input(tab);
+                let moved = || groups.iter().any(|(other, _)| after.contains(&(*other, input)) && !before.contains(&(*other, input)));
+                if !after.contains(&(*id, input)) && !moved() {
+                    self.send_tab_operation(*id, TAB_CLOSE, index, tab.clone(), None);
                 }
             }
         }
