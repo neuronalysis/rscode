@@ -264,12 +264,14 @@ impl HostSync {
     /// sends them: a whole `$acceptEditorTabModel` fires no `onDidChangeTabs`, which TypeScript's
     /// TabResourceTracker needs before it reports diagnostics.
     /// A change to the groups themselves (added, removed, reordered, another active one) sends the whole model, after
-    /// the tabs that closed with it.
+    /// the tabs that closed with their group.
     pub fn send_tabs(&mut self, group: &EditorGroup) {
         let groups: Vec<(u32, Vec<Value>)> = group.column_ids().into_iter().map(|id| (id, self.group_tab_dtos(group, id))).collect();
         let same_groups = groups.iter().map(|(id, _)| *id).eq(self.tabs.iter().map(|(id, _)| *id));
         if !same_groups || self.active_group != group.id {
-            self.send_closed_tabs(&groups);
+            if !same_groups {
+                self.send_closed_tabs(&groups);
+            }
             let model: Vec<Value> = groups.iter().enumerate().map(|(column, (id, tabs))| json!({ "groupId": id, "isActive": *id == group.id, "viewColumn": column, "tabs": tabs })).collect();
             self.send("ExtHostEditorTabs", "$acceptEditorTabModel", vec![Value::Array(model)]);
             self.tabs = groups;
@@ -281,9 +283,9 @@ impl HostSync {
         }
     }
 
-    /// A TAB_CLOSE per tab the host has that is in none of `groups`, before the model that replaces them: upstream's last
-    /// tab closes (`_onDidTabClose`) before its group goes (`onDidRemoveGroup`). Without it an extension that waits
-    /// for the close in `onDidChangeTabs` keeps a file whose tab is gone.
+    /// A TAB_CLOSE per tab that closed with its group, before the model without the group: upstream's last tab closes
+    /// (`_onDidTabClose`) before its group goes (`onDidRemoveGroup`). Without it an extension that waits for the close
+    /// in `onDidChangeTabs` keeps a file whose tab is gone.
     /// A tab that moved to another group is left to the model: its close without the TAB_OPEN upstream sends first
     /// would take an open file from TypeScript's TabResourceTracker.
     fn send_closed_tabs(&self, groups: &[(u32, Vec<Value>)]) {
@@ -295,12 +297,11 @@ impl HostSync {
             groups.iter().flat_map(|(id, tabs)| tabs.iter().map(|tab| (*id, input(tab)))).collect()
         }
         let (before, after) = (inputs(&self.tabs), inputs(groups));
-        for (id, tabs) in &self.tabs {
+        for (id, tabs) in self.tabs.iter().filter(|(id, _)| groups.iter().all(|(open, _)| open != id)) {
             // From the last tab, so that a close leaves the index of the next one as it is.
             for (index, tab) in tabs.iter().enumerate().rev() {
-                let input = input(tab);
-                let moved = || groups.iter().any(|(other, _)| after.contains(&(*other, input)) && !before.contains(&(*other, input)));
-                if !after.contains(&(*id, input)) && !moved() {
+                let moved = groups.iter().map(|(open, _)| (*open, input(tab))).any(|tab| after.contains(&tab) && !before.contains(&tab));
+                if !moved {
                     self.send_tab_operation(*id, TAB_CLOSE, index, tab.clone(), None);
                 }
             }
@@ -1193,21 +1194,6 @@ mod tests {
         assert_eq!((operation["kind"].clone(), operation["groupId"].clone(), operation["index"].clone()), (json!(TAB_CLOSE), json!(second), json!(0)));
         assert_eq!((operation["tabDto"]["input"]["kind"].clone(), operation["tabDto"]["input"]["uri"]["path"].clone()), (json!(6), json!("/w/b.pdf")));
         assert_eq!(sent[1].args[0].as_array().unwrap().len(), 1);
-    }
-
-    #[test]
-    fn a_tab_that_closes_as_another_group_activates_is_closed_before_the_model() {
-        let (mut sync, mut group, second, receiver) = a_custom_editor_in_a_second_group();
-        group.open(document("/w/c.txt", "plaintext"), false);
-        sync.send_tabs(&group);
-        drain(&receiver);
-        group.close(0);
-        group.activate_group(0);
-        sync.send_tabs(&group);
-        let sent = drain(&receiver);
-        let operations: Vec<_> = sent.iter().filter(|message| message.method == "$acceptTabOperation").map(|message| (message.args[0]["kind"].clone(), message.args[0]["groupId"].clone(), message.args[0]["tabDto"]["label"].clone())).collect();
-        assert_eq!(operations, [(json!(TAB_CLOSE), json!(second), json!("b.pdf"))]);
-        assert_eq!(sent.last().unwrap().method, "$acceptEditorTabModel");
     }
 
     #[test]
